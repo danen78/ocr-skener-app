@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Nenad">
+<title>OCR Skener</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17406B">
+<link rel="icon" href="ikone/ikona192.png">
+<link rel="apple-touch-icon" href="ikone/ikona192.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%2317406B'/%3E%3Cpath d='M14 9h21l8 8v34H14z' fill='%23fff'/%3E%3Ccircle cx='42' cy='41' r='9' fill='%23fff' stroke='%232E7D32' stroke-width='3.5'/%3E%3Cpath d='M48 47l8 8' stroke='%232E7D32' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --header: #17406B; --header-pod: #B9CDE4; --poz: #EEF2F6; --kartica: #fff; --ivica: #D9E0E8;
+    --tekst: #1F2933; --siv: #6B7785; --svetlo: #F6F8FA; --plava: #2563A8; --plava-sv: #E6EFF9;
+    --zelena: #2E7D32; --zelena-h: #246428; --crvena: #B42318;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, Ubuntu, "DejaVu Sans", sans-serif; color: var(--tekst);
+         background: var(--poz); display: flex; flex-direction: column; font-size: 14px; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 4px; }
+  header { background: var(--header); color: #fff; padding: 12px 20px; display: flex; align-items: center; gap: 14px; }
+  header svg { flex: none; }
+  header h1 { margin: 0; font-size: 22px; }
+  header .pod { color: var(--header-pod); font-size: 13px; }
+  header .desno { margin-left: auto; text-align: right; }
+  header .desno a { color: var(--header-pod); font-size: 12px; }
+  .prebaci-jezik { display: inline-flex; border: 1px solid #3A6593; border-radius: 3px; margin-right: 10px; vertical-align: middle; }
+  .prebaci-jezik button { background: transparent; color: var(--header-pod); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 0; }
+  .prebaci-jezik button.akt { background: #fff; color: var(--header); }
+  .jezik { margin-top: 8px; font-size: 13px; color: var(--header-pod); }
+  .jezik label { color: #fff; font-weight: 600; margin-left: 10px; cursor: pointer; }
+  main { flex: 1; display: grid; grid-template-columns: 250px 1fr 410px; gap: 12px; padding: 14px 20px; min-height: 0; }
+  .kartica { background: var(--kartica); border: 1px solid var(--ivica); border-radius: 6px; display: flex; flex-direction: column; min-height: 0; }
+  .kartica h2 { font-size: 15px; margin: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 8px; }
+  .kartica h2 small { font-weight: normal; color: var(--siv); font-size: 12px; }
+  .telo { padding: 0 16px 14px; display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .dugme { background: var(--plava-sv); color: var(--plava); font-weight: 700; padding: 7px 14px; }
+  .dugme:hover { background: #D6E5F5; }
+  .tiho { background: transparent; color: var(--siv); padding: 5px 8px; }
+  .tiho:hover { background: var(--svetlo); }
+  .primarno { background: var(--zelena); color: #fff; font-weight: 700; padding: 9px 14px; font-size: 15px; }
+  .primarno:hover { background: var(--zelena-h); }
+  .primarno:disabled { background: #9DB8A0; cursor: default; }
+  /* dokumenti */
+  #lista { list-style: none; margin: 10px 0; padding: 4px; flex: 1; overflow: auto; background: var(--svetlo);
+           border: 1px solid var(--ivica); border-radius: 4px; position: relative; }
+  #lista li { padding: 6px 8px; border-radius: 3px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #lista li b { display: inline-block; width: 38px; font-size: 11px; color: var(--siv); }
+  #lista li.izabran { background: var(--plava); color: #fff; }
+  #lista li.izabran b { color: #D6E5F5; }
+  #lista .prazno { color: var(--siv); text-align: center; padding: 40px 10px; cursor: default; white-space: normal; }
+  .red { display: flex; align-items: center; gap: 6px; }
+  .red.razmak { justify-content: space-between; }
+  /* pregled */
+  #alati { display: flex; align-items: center; gap: 4px; padding: 10px 12px; }
+  #ime-dok { font-weight: 700; font-size: 15px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #alati .tiho { font-weight: 700; font-size: 15px; }
+  #br-str { min-width: 70px; text-align: center; }
+  .sep { width: 1px; height: 22px; background: var(--ivica); margin: 0 6px; }
+  #platno { flex: 1; overflow: auto; background: #C9D2DC; margin: 0 12px; border-radius: 3px; position: relative; }
+  #stranica { position: relative; margin: 10px auto; box-shadow: 3px 3px 0 #AAB4BF; user-select: none; }
+  #stranica canvas { display: block; width: 100%; height: auto; }
+  #sloj { position: absolute; inset: 0; cursor: crosshair; }
+  .oznaka { position: absolute; border: 2px solid var(--plava); background: rgba(37, 99, 168, .1); }
+  .oznaka span { position: absolute; left: -2px; top: -20px; background: var(--plava); color: #fff; font-weight: 700;
+                 font-size: 12px; padding: 1px 7px; border-radius: 2px 2px 0 0; cursor: pointer; }
+  .oznaka.radi { border-style: dashed; border-color: var(--zelena); background: rgba(46, 125, 50, .08); }
+  #uputstvo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+              color: #4A5A6B; font-size: 16px; line-height: 1.6; }
+  .savet { color: var(--siv); font-size: 11px; padding: 6px 12px 8px; display: flex; justify-content: space-between; }
+  /* desno */
+  .desna-kol { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  #oznaceno { flex: 1; }
+  #editor { flex: 1; min-height: 90px; overflow: auto; border: 1px solid var(--ivica); border-radius: 4px; padding: 8px 10px;
+            margin: 8px 0; white-space: pre-wrap; tab-size: 8; font-size: 14px; line-height: 1.45; outline: none; }
+  #editor:focus { border-color: var(--plava); }
+  #editor .isecak { padding: 2px 0 10px; }
+  #editor .isecak.istaknut { background: #FFF4C2; }
+  #editor:empty::before { content: attr(data-prazno); color: var(--siv); }
+  .seg { justify-self: start; display: inline-flex; background: var(--ivica); gap: 1px; padding: 1px; border-radius: 3px; }
+  .seg button { background: #fff; color: var(--tekst); font-weight: 700; font-size: 12px; padding: 4px 12px; border-radius: 2px; }
+  .seg button.akt { background: var(--plava); color: #fff; }
+  .polje { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 8px 6px; margin-bottom: 10px; }
+  .polje > span { color: var(--siv); font-size: 12px; }
+  select { font: inherit; padding: 3px; border: 1px solid var(--ivica); border-radius: 3px; background: #fff; }
+  progress { width: 100%; height: 8px; margin: 10px 0 4px; accent-color: var(--zelena); }
+  #status-ceo { font-size: 12px; color: var(--siv); min-height: 16px; }
+  footer { display: flex; justify-content: space-between; color: var(--siv); font-size: 12px; padding: 0 20px 8px; }
+  #pokrivac { position: fixed; inset: 0; background: rgba(23, 64, 107, .18); display: none; align-items: center; justify-content: center;
+              font-size: 20px; color: var(--header); font-weight: 700; z-index: 9; border: 4px dashed var(--plava); }
+  dialog { border: 0; border-radius: 8px; padding: 24px 28px; max-width: 460px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  dialog h3 { margin-top: 0; }
+  /* ---------- PDF editor ---------- */
+  .rezimi { display: inline-flex; margin-left: 24px; gap: 2px; align-self: flex-end; margin-bottom: -12px; }
+  .rezimi button { background: #24507F; color: var(--header-pod); font-weight: 700; font-size: 14px; padding: 9px 18px; border-radius: 5px 5px 0 0; }
+  .rezimi button.akt { background: var(--poz); color: var(--header); }
+  #editor-pdf { grid-template-columns: 200px 1fr 330px; }
+  #e-strane { list-style: none; margin: 10px 0; padding: 6px; flex: 1; overflow: auto; background: var(--svetlo); border: 1px solid var(--ivica); border-radius: 4px; }
+  #e-strane .prazno { color: var(--siv); text-align: center; padding: 30px 6px; font-size: 13px; }
+  .e-strana { position: relative; padding: 6px; border-radius: 4px; cursor: pointer; text-align: center; margin-bottom: 6px; }
+  .e-strana canvas { width: 120px; box-shadow: 0 1px 3px rgba(0,0,0,.25); background: #fff; transition: transform .2s; }
+  .e-strana.izabran { background: var(--plava-sv); outline: 2px solid var(--plava); }
+  .e-br { font-size: 12px; color: var(--siv); margin-top: 4px; }
+  .e-st-alati { display: none; position: absolute; top: 6px; right: 6px; flex-direction: column; gap: 2px; }
+  .e-strana:hover .e-st-alati { display: flex; }
+  .e-st-alati button { background: rgba(23,64,107,.85); color: #fff; width: 24px; height: 22px; font-size: 12px; padding: 0; }
+  #e-alati { display: flex; align-items: center; gap: 6px; padding: 10px 12px; flex-wrap: wrap; }
+  #e-alati .seg button { padding: 6px 12px; font-size: 13px; }
+  #e-naslov { font-weight: 700; flex: 1; min-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #e-platno { flex: 1; overflow: auto; background: #C9D2DC; margin: 0 12px 12px; border-radius: 3px; position: relative; }
+  #e-scena { position: relative; margin: 12px auto; box-shadow: 3px 3px 0 #AAB4BF; background: #fff; }
+  #e-canvas { width: 100%; height: 100%; display: block; }
+  #e-sloj { position: absolute; inset: 0; cursor: text; }
+  #e-sloj[data-alat=tekst] { cursor: copy; } #e-sloj[data-alat=slika] { cursor: cell; } #e-sloj[data-alat=crno] { cursor: crosshair; }
+  .e-obj { position: absolute; cursor: move; }
+  .e-izmena { background: #fff; outline: 1px dashed rgba(37,99,168,.5); }
+  .e-txt { position: absolute; white-space: pre; }
+  .e-sken { cursor: pointer; outline: 1px dashed rgba(37,99,168,.45); }
+  .e-flaster { display: block; width: 100%; height: 100%; }
+  .instaliraj { background: #2E7D32; color: #fff; border: 0; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; margin-right: 8px; }
+  #e-izbor { position: absolute; border: 1.5px dashed var(--plava); background: rgba(37,99,168,.12); pointer-events: none; }
+  .e-tekst { outline: 1px dashed rgba(37,99,168,.5); }
+  .e-slika img { width: 100%; height: 100%; display: block; pointer-events: none; }
+  .e-crno { background: #000; }
+  .e-obj.izabran { outline: 2px solid var(--plava); }
+  .e-rucka { position: absolute; right: -5px; bottom: -5px; width: 10px; height: 10px; background: var(--plava); cursor: nwse-resize; display: none; }
+  .e-obj.izabran .e-rucka { display: block; }
+  #e-uputstvo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: #4A5A6B; font-size: 16px; line-height: 1.6; }
+  #e-pomoc { color: var(--siv); font-size: 13px; line-height: 1.55; }
+  #e-pomoc b { color: var(--tekst); }
+  #e-svojstva textarea { width: 100%; min-height: 90px; font: inherit; padding: 6px; border: 1px solid var(--ivica); border-radius: 4px; resize: vertical; }
+  #e-svojstva .red { margin-top: 8px; flex-wrap: wrap; }
+  #e-svojstva input[type=number] { width: 64px; font: inherit; padding: 3px; border: 1px solid var(--ivica); border-radius: 3px; }
+  #e-tip { font-weight: 700; color: var(--plava); margin-bottom: 6px; }
+  .napomena { font-size: 12px; color: var(--siv); line-height: 1.45; margin: 8px 0; }
+  @media (max-width: 1150px) { main { grid-template-columns: 210px 1fr 340px; } #editor-pdf { grid-template-columns: 170px 1fr 290px; } }
+</style>
+</head>
+<body>
+<header>
+  <svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true">
+    <rect width="64" height="64" rx="13" fill="#1F5288"/>
+    <path d="M14 9h21l8 8v34H14z" fill="#fff"/><path d="M35 9v8h8z" fill="#C9D6E5"/>
+    <g fill="#9FB3C8"><rect x="18" y="20" width="18" height="2.6" rx="1.3"/><rect x="18" y="26" width="14" height="2.6" rx="1.3"/><rect x="18" y="32" width="12" height="2.6" rx="1.3"/></g>
+    <circle cx="42" cy="41" r="9" fill="#fff" stroke="#2E7D32" stroke-width="3.5"/>
+    <path d="M48.5 47.5l7 7" stroke="#2E7D32" stroke-width="5" stroke-linecap="round"/>
+  </svg>
+  <div>
+    <h1>OCR Skener</h1>
+    <div class="pod" data-i18n="podnaslov"></div>
+  </div>
+  <div class="rezimi"><button data-rezim="ocr" class="akt" data-i18n="r_ocr"></button><button data-rezim="pdf" data-i18n="r_pdf"></button></div>
+  <div class="desno">
+    <span class="prebaci-jezik"><button data-lang="sr">SR</button><button data-lang="en">EN</button></span> <button id="instaliraj" class="instaliraj" hidden data-i18n="instaliraj"></button> <a href="#" id="o-programu" data-i18n="o_programu"></a>
+    <div class="jezik"><span data-i18n="jezik_dok"></span>
+      <label data-i18n-title="j_mesano_t"><input type="radio" name="jezik" value="mesano" checked> <span data-i18n="j_mesano"></span></label>
+      <label><input type="radio" name="jezik" value="srp_latn"> <span data-i18n="j_lat"></span></label>
+      <label><input type="radio" name="jezik" value="srp"> <span data-i18n="j_cir"></span></label>
+      <label><input type="radio" name="jezik" value="eng"> <span data-i18n="j_eng"></span></label>
+    </div>
+  </div>
+</header>
+
+<main id="rezim-ocr">
+  <section class="kartica">
+    <h2><span data-i18n="dokumenti"></span> <small id="broj-dok"></small></h2>
+    <div class="telo">
+      <button class="dugme" id="dodaj" data-i18n="dodaj"></button>
+      <input type="file" id="fajlovi" multiple accept=".pdf,image/*" hidden>
+      <ul id="lista"></ul>
+      <div class="red razmak"><button class="tiho" id="ukloni" data-i18n="ukloni"></button><button class="tiho" id="ocisti" data-i18n="ocisti"></button></div>
+    </div>
+  </section>
+
+  <section class="kartica">
+    <div id="alati">
+      <span id="ime-dok" data-i18n="pregled"></span>
+      <button class="tiho" id="pret" data-i18n-title="pret">◀</button><span id="br-str"></span>
+      <button class="tiho" id="sled" data-i18n-title="sled">▶</button>
+      <span class="sep"></span>
+      <button class="tiho" id="zum-manje" data-i18n-title="umanji">−</button>
+      <button class="tiho" id="zum0" data-i18n="cela_sirina"></button>
+      <button class="tiho" id="zum-vise" data-i18n-title="uvecaj">+</button>
+    </div>
+    <div id="platno">
+      <div id="uputstvo" data-i18n-html="uputstvo"></div>
+      <div id="stranica" hidden><div id="sloj"></div></div>
+    </div>
+    <div class="savet"><span data-i18n="savet_l"></span><span data-i18n="savet_d"></span></div>
+  </section>
+
+  <div class="desna-kol">
+    <section class="kartica" id="oznaceno">
+      <h2><span data-i18n="oznaceni"></span> <small id="broj-oz"></small></h2>
+      <div class="telo">
+        <div class="red razmak" style="font-size:12px;color:var(--siv)">
+          <span data-i18n="ispravi"></span>
+          <label><input type="checkbox" id="spoji" checked> <span data-i18n="spoji"></span></label>
+        </div>
+        <div id="editor" contenteditable="true" spellcheck="false" data-i18n-prazno="editor_prazan"></div>
+        <button class="primarno" id="sacuvaj-oz" data-i18n="sacuvaj_oz"></button>
+        <div class="red razmak" style="margin-top:8px">
+          <span class="red"><button class="dugme" id="kopiraj" data-i18n="kopiraj"></button><button class="dugme" id="txt" data-i18n="txt"></button></span>
+          <span class="red"><button class="tiho" id="ponisti" data-i18n="ponisti"></button><button class="tiho" id="obrisi" data-i18n="obrisi"></button></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="kartica">
+      <h2 data-i18n="ceo_naslov"></h2>
+      <div class="telo">
+        <div class="polje">
+          <span data-i18n="obradi_l"></span><div class="seg" data-grupa="obim"><button data-v="izabrani" class="akt" data-i18n="izabrani"></button><button data-v="sve" id="seg-sve"></button></div>
+          <span data-i18n="napravi_l"></span><div class="seg" data-grupa="format"><button data-v="word" class="akt">Word</button><button data-v="pdf">PDF</button><button data-v="oba">Word + PDF</button></div>
+          <span>Word</span>
+          <div class="red"><label><input type="checkbox" id="izgled" checked> <span data-i18n="zadrzi"></span></label>
+            <select id="font"><option>Arial</option><option>Times New Roman</option><option>Calibri</option></select></div>
+        </div>
+        <button class="primarno" id="obradi"></button>
+        <progress id="napredak" max="1" value="0"></progress>
+        <div id="status-ceo" data-i18n="rezultat_info"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<main id="editor-pdf" hidden>
+  <section class="kartica">
+    <h2><span data-i18n="e_strane"></span> <small id="e-broj"></small></h2>
+    <div class="telo">
+      <button class="dugme" id="e-otvori" data-i18n="e_otvori"></button>
+      <button class="tiho" id="e-spoji" data-i18n="e_spoji" style="margin-top:4px"></button>
+      <input type="file" id="e-fajlovi" multiple accept=".pdf,image/*" hidden>
+      <ul id="e-strane"></ul>
+      <div class="napomena" data-i18n="e_strane_savet"></div>
+    </div>
+  </section>
+  <section class="kartica">
+    <div id="e-alati">
+      <span id="e-naslov"></span>
+      <div class="seg">
+        <button data-alat="izmeni" class="akt" data-i18n="e_a_izmeni"></button><button data-alat="tekst" data-i18n="e_a_tekst"></button><button data-alat="slika" data-i18n="e_a_slika"></button><button data-alat="crno" data-i18n="e_a_crno"></button>
+      </div>
+      <span class="sep"></span>
+      <button class="tiho" id="e-zum-manje">−</button><button class="tiho" id="e-zum0" data-i18n="cela_sirina"></button><button class="tiho" id="e-zum-vise">+</button>
+    </div>
+    <div id="e-platno">
+      <div id="e-uputstvo" data-i18n-html="e_uputstvo"></div>
+      <div id="e-scena" hidden><canvas id="e-canvas"></canvas><div id="e-sloj" data-alat="izmeni"></div></div>
+    </div>
+    <input type="file" id="e-slika-fajl" accept="image/*" hidden>
+  </section>
+  <div class="desna-kol">
+    <section class="kartica" style="flex:1">
+      <h2 data-i18n="e_svojstva_n"></h2>
+      <div class="telo" style="overflow:auto">
+        <div id="e-pomoc" data-i18n-html="e_pomoc"></div>
+        <div id="e-svojstva" hidden>
+          <div id="e-tip"></div>
+          <div id="e-tekst-polja">
+            <textarea id="e-tekst" spellcheck="false"></textarea>
+            <div id="e-sken-info" class="napomena" hidden></div>
+            <div class="red">
+              <label><span data-i18n="e_vel"></span> <input type="number" id="e-vel" min="4" max="200" step="0.5"></label>
+              <select id="e-font"><option value="sans">Arial / Sans</option><option value="serif">Times / Serif</option></select>
+              <label><input type="checkbox" id="e-bold"> <b data-i18n="e_bold"></b></label>
+              <label><input type="checkbox" id="e-podv"> <u data-i18n="e_podv"></u></label>
+              <input type="color" id="e-boja" value="#000000">
+            </div>
+          </div>
+          <div class="red" style="margin-top:10px"><button class="tiho" id="e-obrisi-obj" style="color:var(--crvena)" data-i18n="e_obrisi_obj"></button></div>
+        </div>
+        <label class="napomena" style="display:block"><input type="checkbox" id="e-bez-pozadine" checked> <span data-i18n="e_bez_pozadine"></span></label>
+      </div>
+    </section>
+    <section class="kartica">
+      <h2 data-i18n="e_sacuvaj_n"></h2>
+      <div class="telo">
+        <div class="napomena" data-i18n-html="e_crno_napomena"></div>
+        <label class="napomena" style="display:block;margin-top:0"><input type="checkbox" id="e-ukloni-stari"> <span data-i18n="e_ukloni_stari"></span></label>
+        <button class="primarno" id="e-sacuvaj" data-i18n="e_sacuvaj"></button>
+        <div id="e-status" class="napomena"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer><span id="potpis"></span><span id="status" data-i18n="offline"></span></footer>
+<div id="pokrivac" data-i18n="pusti"></div>
+<dialog id="dijalog"><h3>OCR Skener</h3><div id="dijalog-tekst"></div><p style="text-align:right;margin-bottom:0"><button class="dugme" id="dijalog-ok" data-i18n="u_redu"></button></p></dialog>
+<script src="app.js"></script>
+</body>
+</html>
